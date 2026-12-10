@@ -1,10 +1,19 @@
-import type { CSSProperties } from 'react';
-import { GRID_SIZE, type RunState } from '../game/engine';
+import { useRef, type CSSProperties, type PointerEvent } from 'react';
+import { GRID_SIZE, type Direction, type RunState } from '../game/engine';
 import AppPickup from './AppPickup';
 import TeammateAvatar from './TeammateAvatar';
 
 interface SnakeBoardProps {
   state: RunState;
+  onSwipe: (direction: Direction) => void;
+}
+
+const SWIPE_MIN_PX = 18;
+
+function swipeDirection(dx: number, dy: number): Direction | null {
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN_PX) return null;
+  if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'right' : 'left';
+  return dy > 0 ? 'down' : 'up';
 }
 
 const cellStyle = (x: number, y: number) => ({
@@ -12,9 +21,38 @@ const cellStyle = (x: number, y: number) => ({
   top: `${(y / GRID_SIZE) * 100}%`,
 });
 
-const SnakeBoard = ({ state }: SnakeBoardProps) => {
+const SnakeBoard = ({ state, onSwipe }: SnakeBoardProps) => {
+  const origin = useRef<{ id: number; x: number; y: number } | null>(null);
+
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'mouse') return;
+    origin.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  };
+
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const start = origin.current;
+    if (!start || start.id !== event.pointerId) return;
+    const direction = swipeDirection(event.clientX - start.x, event.clientY - start.y);
+    if (!direction) return;
+    onSwipe(direction);
+    origin.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  };
+
+  const endSwipe = () => {
+    origin.current = null;
+  };
+
   return (
-    <div className="board" role="application" aria-label="Slack Sleigh board" style={{ '--grid-size': GRID_SIZE } as CSSProperties}>
+    <div
+      className="board"
+      role="application"
+      aria-label="Slack Sleigh board"
+      style={{ '--grid-size': GRID_SIZE } as CSSProperties}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endSwipe}
+      onPointerCancel={endSwipe}
+    >
       {state.food && (
         <div className="cell food" style={cellStyle(state.food.pos.x, state.food.pos.y)}>
           <AppPickup appId={state.food.appId} />

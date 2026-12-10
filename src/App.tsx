@@ -66,7 +66,7 @@ const App = () => {
               <div><dt>Thread size</dt><dd>{state.snake.length}</dd></div>
               <div><dt>Apps collected</dt><dd>{state.distinct.length}</dd></div>
             </dl>
-            <SnakeBoard state={state} />
+            <SnakeBoard state={state} onSwipe={turn} />
             <div className="board-caption">
               {state.food && <span>On the board: <strong>{APP_BY_ID[state.food.appId].name}</strong></span>}
               {state.mine && <span className="hazard-label"><img src="/logos/email.svg" alt="" /> Email mine active</span>}

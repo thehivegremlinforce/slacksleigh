@@ -7,7 +7,7 @@ In Slack Sleigh: Holiday Edition, Slackbot leads a thread of people through a fe
 ## Play
 
 - Select **Start run** or press an arrow key or WASD to start and steer.
-- On a phone or tablet, use the on-screen gamepad to steer. On a phone in landscape, it sits beside the board.
+- On a phone or tablet, steer with the gamepad pinned to the bottom of the screen, or swipe the board. On a phone in landscape, the gamepad sits beside the board.
 - Eat an app to grow the thread. A new app pays a bonus. A different app from the last one builds a streak.
 - The sleigh starts slowly and speeds up with each catch from the third catch onward.
 - Hit a wall or your own team and the thread collides. Once the snake is 7 pieces long, an email mine appears. Opening it ends the run.
