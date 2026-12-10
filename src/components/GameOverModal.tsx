@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { APP_BY_ID } from '../data/apps';
-import { collisionSubtitle, collisionTitle, emailSubtitle, emailTitle, winSubtitle, winTitle } from '../data/deckMessaging';
+import { AI_APP_IDS, APP_BY_ID } from '../data/apps';
+import {
+  collisionSubtitle, collisionTitle, emailSubtitle, emailTitle, impactClosing, runImpact, winSubtitle, winTitle,
+} from '../data/deckMessaging';
 import { runShareText, teammateName, type RunState } from '../game/engine';
 import type { ScoreInput } from '../shared/leaderboard';
 import AppPickup from './AppPickup';
@@ -23,6 +25,13 @@ const GameOverModal = ({ state, onSubmit, onAgain }: GameOverModalProps) => {
   const won = state.status === 'won';
   const openedEmail = state.endReason === 'email';
   const text = runShareText(state);
+  const aiAgents = state.distinct.filter((id) => AI_APP_IDS.has(id)).length;
+  const impact = runImpact({
+    teammates: state.teammateIds.length,
+    aiAgents,
+    workApps: state.distinct.length - aiAgents,
+    openedEmail,
+  });
 
   useEffect(() => {
     const dialog = dialogRef.current!;
@@ -79,6 +88,18 @@ const GameOverModal = ({ state, onSubmit, onAgain }: GameOverModalProps) => {
         <div><dt>Thread size</dt><dd>{state.snake.length}</dd></div>
         <div><dt>Apps collected</dt><dd>{state.distinct.length}</dd></div>
       </dl>
+      <section className="result-section impact" aria-labelledby="impact-title">
+        <h3 id="impact-title">What your thread achieved</h3>
+        <dl className="impact-list">
+          {impact.map((line) => (
+            <div key={line.mode}>
+              <dt>{line.mode}</dt>
+              <dd>{line.text}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="impact-closing">{impactClosing()}</p>
+      </section>
       <section className="result-section">
         <h3>Your thread</h3>
         <div className="end-roster" aria-label="Thread roster">

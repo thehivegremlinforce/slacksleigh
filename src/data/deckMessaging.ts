@@ -48,6 +48,48 @@ export function winSubtitle(): string {
   return 'People, agents, and platforms filled the thread.';
 }
 
+export interface RunImpactInput {
+  teammates: number;
+  aiAgents: number;
+  workApps: number;
+  openedEmail: boolean;
+}
+
+export interface ImpactLine {
+  mode: 'Human to Human' | 'Human to AI' | 'AI to AI';
+  text: string;
+}
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+export function runImpact({ teammates, aiAgents, workApps, openedEmail }: RunImpactInput): ImpactLine[] {
+  const people = plural(teammates, 'teammate', 'teammates');
+  return [
+    {
+      mode: 'Human to Human',
+      text: openedEmail
+        ? `${people} worked in one shared thread, until email pulled the work out of it.`
+        : `${people} worked in one shared thread, out in the open.`,
+    },
+    {
+      mode: 'Human to AI',
+      text: aiAgents > 0
+        ? `${plural(aiAgents, 'AI agent or model', 'AI agents and models')} joined with shared context, ${aiAgents === 1 ? 'working' : 'each working'} within the permissions of the person it helps.`
+        : 'No AI joined this run. Catch Claude, ChatGPT, Agentforce, and more to bring AI into the thread.',
+    },
+    {
+      mode: 'AI to AI',
+      text: workApps + aiAgents > 0
+        ? `${plural(workApps + aiAgents, 'app', 'apps')} plugged into Slack, where MCP connects agents to tools and context. Agent-to-agent handoffs (A2A) are coming soon.`
+        : 'Plug in apps to connect agents to tools and context through MCP. Agent-to-agent handoffs (A2A) are coming soon.',
+    },
+  ];
+}
+
+export function impactClosing(): string {
+  return 'Slack is the AI infrastructure where people, apps, and agents work together.';
+}
+
 export function submitLine(): string {
   return 'Posted to Top threads.';
 }

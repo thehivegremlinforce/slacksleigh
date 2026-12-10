@@ -12,6 +12,7 @@ In Slack Sleigh: Holiday Edition, Slackbot leads a thread of people through a fe
 - The sleigh starts slowly and speeds up with each catch from the third catch onward.
 - Hit a wall or your own team and the thread collides. Once the snake is 7 pieces long, an email mine appears. Opening it ends the run.
 - The daily thread uses the same starting pattern for everyone that day.
+- When a run ends, the recap explains what your thread achieved across Human to Human, Human to AI, and AI to AI work. It shows how Slack serves as AI infrastructure, with MCP connecting agents to tools today and A2A handoffs coming soon.
 
 ## Run locally
 

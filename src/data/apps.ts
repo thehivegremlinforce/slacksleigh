@@ -183,3 +183,11 @@ export const APP_BY_ID: Record<string, AppDef> = Object.fromEntries(
 );
 
 export const APP_IDS = APPS.map((app) => app.id);
+
+/** Pickups that are AI agents, assistants, or model makers rather than general work apps. */
+export const AI_APP_IDS = new Set([
+  'claude', 'chatgpt', 'gemini', 'perplexity', 'agentforce', 'cursor', 'rovo', 'glean', 'dust',
+  'listen-labs', 'fin', 'cresta', 'anthropic', 'deepmind', 'xai', 'meta-ai', 'mistral', 'deepseek',
+  'qwen', 'kimi', 'minimax', 'zai', 'stepfun', 'amazon-nova', 'hunyuan', 'cohere', 'microsoft-ai',
+  'nvidia', 'doubao', 'ai21', 'xiaomi-mimo',
+]);
