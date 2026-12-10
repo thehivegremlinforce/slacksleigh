@@ -84,7 +84,7 @@ const App = () => {
       </main>
 
       <footer className="footer">
-        <p>Made by Brian D&apos;Souza</p>
+        <p>Made by Brian D&apos;Souza with ❤️ in Australia 🇦🇺</p>
         <span aria-hidden="true">✦</span>
         <p>Logos belong to their owners</p>
       </footer>
