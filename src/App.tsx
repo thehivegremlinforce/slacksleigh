@@ -13,17 +13,14 @@ const App = () => {
   const { state, started, reset, turn } = useSnakeGame();
   const { entries, source, loading, addScore } = useLeaderboard();
   const startButton = useRef<HTMLButtonElement>(null);
-  const playfield = useRef<HTMLDivElement>(null);
   const gamepad = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (started && gamepad.current?.getClientRects().length) {
-      playfield.current?.scrollIntoView({ block: 'nearest' });
-    }
+    if (started && gamepad.current?.getClientRects().length) window.scrollTo(0, 0);
   }, [started]);
 
   return (
-    <div className="app">
+    <div className={`app${started ? ' is-playing' : ''}`}>
       <header className="header">
         <div className="masthead">
           <div className="edition"><img src="/slackbot.png" alt="" /> Slack Sleigh Arcade</div>
@@ -60,7 +57,7 @@ const App = () => {
               </span>
             )}
           </header>
-          <div className="playfield" ref={playfield}>
+          <div className="playfield">
             <dl className="stats">
               <div><dt>Score</dt><dd>{state.score.toLocaleString()}</dd></div>
               <div><dt>Thread size</dt><dd>{state.snake.length}</dd></div>

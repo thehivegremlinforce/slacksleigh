@@ -115,9 +115,6 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   box-shadow: 0 12px 30px #070d0a33;
 }
 .board-column { padding: clamp(10px, 2.2vw, 20px); }
-.playfield {
-  scroll-margin-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px);
-}
 .board-header, .card-heading {
   display: flex;
   align-items: center;
@@ -409,35 +406,44 @@ input::placeholder { color: #b7c9bb; }
 
 @media (max-width: 800px), (any-pointer: coarse) {
   :root { --pad-space: calc(140px + env(safe-area-inset-bottom, 0px)); }
-  .app { padding-bottom: calc(var(--pad-space) + 12px); }
-  .playfield { scroll-margin-bottom: var(--pad-space); }
-  .board {
-    max-width: max(160px, calc(100dvh - 110px - var(--pad-space) - env(safe-area-inset-top, 0px)));
-    margin-inline: auto;
-    touch-action: none;
-  }
+  .board { margin-inline: auto; touch-action: none; }
   .virtual-dpad {
-    position: fixed;
-    z-index: 4;
-    left: 50%;
-    bottom: max(10px, env(safe-area-inset-bottom, 0px));
-    transform: translateX(-50%);
-    width: min(540px, calc(100% - 24px));
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 6px;
+    margin-bottom: 10px;
     padding: 8px 10px;
     border: 1px solid #e8c48655;
     border-radius: 16px;
     background: #14231e;
-    box-shadow: 0 10px 30px #050a08b3;
   }
   .dpad-container {
     grid-template-columns: repeat(3, 54px);
     grid-auto-rows: 54px;
   }
   .dpad-button { font-size: 1.15rem; }
+
+  .is-playing .header,
+  .is-playing .board-header,
+  .is-playing .play-guide,
+  .is-playing .sidebar,
+  .is-playing .footer { display: none; }
+  .app.is-playing { padding-bottom: calc(var(--pad-space) + 8px); }
+  .is-playing .stats { margin-top: 0; }
+  .is-playing .board {
+    max-width: max(160px, calc(100dvh - 148px - var(--pad-space) - env(safe-area-inset-top, 0px)));
+  }
+  .is-playing .virtual-dpad {
+    position: fixed;
+    z-index: 4;
+    left: 50%;
+    bottom: max(10px, env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    width: min(540px, calc(100% - 24px));
+    margin: 0;
+    box-shadow: 0 10px 30px #050a08b3;
+  }
 }
 
 @media (orientation: landscape) and (max-height: 500px) and (any-pointer: coarse) {
@@ -449,10 +455,11 @@ input::placeholder { color: #b7c9bb; }
   }
   .playfield .stats, .playfield .board-caption { grid-column: 1 / -1; }
   .playfield .stats { margin-block: 0 8px; }
-  .playfield .board { max-width: max(144px, calc(100dvh - 133px - env(safe-area-inset-bottom, 0px))); }
+  .playfield .board { max-width: max(144px, calc(100dvh - 140px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))); }
   :root { --pad-space: 0px; }
   .playfield .virtual-dpad {
     position: static;
+    margin: 0;
     transform: none;
     width: auto;
     box-shadow: none;
