@@ -1,0 +1,15 @@
+logs
+*.log
+npm-debug.log*
+node_modules
+dist
+dist-ssr
+*.local
+.env
+.env.*
+!.env.example
+.data
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea

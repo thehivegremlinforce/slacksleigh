@@ -1,0 +1,299 @@
+import { APPS, APP_BY_ID, type AppDef } from '../data/apps';
+import { emailLine, pickupLine, shareLine, speedLine, streakLine } from '../data/deckMessaging';
+import { TEAMMATES, TEAMMATE_BY_ID } from '../data/teammates';
+
+export const GRID_SIZE = 16;
+export const INITIAL_TICK_MS = 245;
+export const MIN_TICK_MS = 70;
+export const SPEED_STEP_MS = 12;
+export const SPEED_START_PICKUP = 3;
+export const DISTINCT_BONUS = 25;
+export const DAILY_MULTIPLIER = 1.1;
+export const EMAIL_LENGTH = 7;
+
+export type Direction = 'up' | 'down' | 'left' | 'right';
+export type RunStatus = 'playing' | 'lost' | 'won';
+export type EndReason = 'wall' | 'self' | 'email' | null;
+
+export interface Pos {
+  x: number;
+  y: number;
+}
+
+export interface Food {
+  pos: Pos;
+  appId: string;
+}
+
+export interface RunState {
+  runId: string;
+  dateKey: string;
+  snake: Pos[];
+  teammateIds: string[];
+  direction: Direction;
+  queued: Direction[];
+  food: Food | null;
+  mine: Pos | null;
+  endReason: EndReason;
+  score: number;
+  streak: number;
+  lastAppId: string | null;
+  distinct: string[];
+  events: string[];
+  status: RunStatus;
+  tickMs: number;
+  pickups: number;
+  daily: boolean;
+  rng: number;
+}
+
+const OPPOSITE: Record<Direction, Direction> = {
+  up: 'down',
+  down: 'up',
+  left: 'right',
+  right: 'left',
+};
+
+const DELTA: Record<Direction, Pos> = {
+  up: { x: 0, y: -1 },
+  down: { x: 0, y: 1 },
+  left: { x: -1, y: 0 },
+  right: { x: 1, y: 0 },
+};
+
+export function hashDate(dateKey: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < dateKey.length; i += 1) {
+    hash ^= dateKey.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) || 1;
+}
+
+export function nextRng(seed: number): { value: number; seed: number } {
+  const next = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(next ^ (next >>> 15), 1 | next);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  const value = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  return { value, seed: next >>> 0 };
+}
+
+export function tickForPickups(pickups: number): number {
+  const steps = Math.max(0, pickups - SPEED_START_PICKUP + 1);
+  return Math.max(MIN_TICK_MS, INITIAL_TICK_MS - steps * SPEED_STEP_MS);
+}
+
+export function scorePickup(input: {
+  base: number;
+  isNew: boolean;
+  streak: number;
+  daily: boolean;
+}): number {
+  const distinctBonus = input.isNew ? DISTINCT_BONUS : 0;
+  const streakBonus = input.streak >= 2 ? input.streak * 5 : 0;
+  const raw = input.base + distinctBonus + streakBonus;
+  const multiplier = input.daily ? DAILY_MULTIPLIER : 1;
+  return Math.round(raw * multiplier);
+}
+
+export function keyToDirection(key: string): Direction | null {
+  switch (key) {
+    case 'ArrowUp':
+    case 'w':
+    case 'W':
+      return 'up';
+    case 'ArrowDown':
+    case 's':
+    case 'S':
+      return 'down';
+    case 'ArrowLeft':
+    case 'a':
+    case 'A':
+      return 'left';
+    case 'ArrowRight':
+    case 'd':
+    case 'D':
+      return 'right';
+    default:
+      return null;
+  }
+}
+
+function samePos(a: Pos, b: Pos): boolean {
+  return a.x === b.x && a.y === b.y;
+}
+
+function emptyCells(blocked: Pos[]): Pos[] {
+  const occupied = new Set(blocked.map((part) => `${part.x},${part.y}`));
+  const cells: Pos[] = [];
+  for (let y = 0; y < GRID_SIZE; y += 1) {
+    for (let x = 0; x < GRID_SIZE; x += 1) {
+      if (!occupied.has(`${x},${y}`)) cells.push({ x, y });
+    }
+  }
+  return cells;
+}
+
+function pickApp(value: number): AppDef {
+  const total = APPS.reduce((sum, app) => sum + app.weight, 0);
+  let cursor = value * total;
+  for (const app of APPS) {
+    cursor -= app.weight;
+    if (cursor <= 0) return app;
+  }
+  return APPS[APPS.length - 1];
+}
+
+function spawnFood(blocked: Pos[], rng: number): { food: Food | null; rng: number } {
+  const open = emptyCells(blocked);
+  if (open.length === 0) return { food: null, rng };
+  const rolled = nextRng(rng);
+  const index = Math.floor(rolled.value * open.length);
+  const appRoll = nextRng(rolled.seed);
+  const app = pickApp(appRoll.value);
+  return {
+    food: { pos: open[index], appId: app.id },
+    rng: appRoll.seed,
+  };
+}
+
+function spawnMine(blocked: Pos[], rng: number): { mine: Pos | null; rng: number } {
+  const open = emptyCells(blocked);
+  if (open.length === 0) return { mine: null, rng };
+  const rolled = nextRng(rng);
+  const index = Math.floor(rolled.value * open.length);
+  return { mine: open[index], rng: rolled.seed };
+}
+
+export function createInitialState(dateKey: string, runId = dateKey): RunState {
+  const snake: Pos[] = [
+    { x: 4, y: 8 },
+    { x: 3, y: 8 },
+    { x: 2, y: 8 },
+  ];
+  const spawned = spawnFood(snake, hashDate(dateKey));
+  return {
+    runId,
+    dateKey,
+    snake,
+    teammateIds: [TEAMMATES[0].id, TEAMMATES[1].id],
+    direction: 'right',
+    queued: [],
+    food: spawned.food,
+    mine: null,
+    endReason: null,
+    score: 0,
+    streak: 0,
+    lastAppId: null,
+    distinct: [],
+    events: ['Slackbot is the front door. Plug in an app.'],
+    status: 'playing',
+    tickMs: INITIAL_TICK_MS,
+    pickups: 0,
+    daily: true,
+    rng: spawned.rng,
+  };
+}
+
+export function queueDirection(state: RunState, next: Direction): RunState {
+  if (state.status !== 'playing') return state;
+  const pending = state.queued.length > 0 ? state.queued[state.queued.length - 1] : state.direction;
+  if (pending === next || OPPOSITE[pending] === next) return state;
+  if (state.queued.length >= 2) return state;
+  return { ...state, queued: [...state.queued, next] };
+}
+
+function pushEvent(events: string[], text: string): string[] {
+  return [text, ...events].slice(0, 3);
+}
+
+export function step(state: RunState): RunState {
+  if (state.status !== 'playing') return state;
+
+  const queued = [...state.queued];
+  let direction = state.direction;
+  if (queued.length > 0) {
+    const next = queued.shift() as Direction;
+    if (OPPOSITE[direction] !== next) direction = next;
+  }
+
+  const delta = DELTA[direction];
+  const head = state.snake[0];
+  const nextHead = { x: head.x + delta.x, y: head.y + delta.y };
+
+  if (nextHead.x < 0 || nextHead.y < 0 || nextHead.x >= GRID_SIZE || nextHead.y >= GRID_SIZE) {
+    return { ...state, direction, queued, status: 'lost', endReason: 'wall' };
+  }
+
+  if (state.mine && samePos(state.mine, nextHead)) {
+    return { ...state, direction, queued, status: 'lost', endReason: 'email' };
+  }
+
+  const willGrow = state.food !== null && samePos(state.food.pos, nextHead);
+  const bodyToCheck = willGrow ? state.snake : state.snake.slice(0, -1);
+  if (bodyToCheck.some((part) => samePos(part, nextHead))) {
+    return { ...state, direction, queued, status: 'lost', endReason: 'self' };
+  }
+
+  const snake = [nextHead, ...state.snake];
+  if (!willGrow) {
+    snake.pop();
+    return { ...state, snake, direction, queued };
+  }
+
+  const app = APP_BY_ID[state.food!.appId];
+  const isNew = !state.distinct.includes(app.id);
+  const streak = state.lastAppId === app.id ? 1 : state.streak + 1;
+  const gained = scorePickup({ base: app.points, isNew, streak, daily: state.daily });
+  const pickups = state.pickups + 1;
+  const tickMs = tickForPickups(pickups);
+  const teammate = TEAMMATES[state.teammateIds.length % TEAMMATES.length];
+  const teammateIds = [...state.teammateIds, teammate.id];
+  const distinct = isNew ? [...state.distinct, app.id] : state.distinct;
+
+  let events = pushEvent(state.events, pickupLine(teammate.name, app.name));
+  const streakMessage = streakLine(streak);
+  if (streakMessage) events = pushEvent(events, streakMessage);
+  if (tickMs < state.tickMs) events = pushEvent(events, speedLine());
+
+  const blocked = state.mine ? [...snake, state.mine] : snake;
+  const spawned = spawnFood(blocked, state.rng);
+  let mine = state.mine;
+  let rng = spawned.rng;
+  if (!mine && snake.length >= EMAIL_LENGTH) {
+    const mineBlocked = spawned.food ? [...snake, spawned.food.pos] : snake;
+    const placed = spawnMine(mineBlocked, rng);
+    mine = placed.mine;
+    rng = placed.rng;
+    if (mine) events = pushEvent(events, emailLine());
+  }
+  const status: RunStatus = spawned.food ? 'playing' : 'won';
+
+  return {
+    ...state,
+    snake,
+    teammateIds,
+    direction,
+    queued,
+    food: spawned.food,
+    mine,
+    score: state.score + gained,
+    streak,
+    lastAppId: app.id,
+    distinct,
+    events,
+    status,
+    tickMs,
+    pickups,
+    rng,
+  };
+}
+
+export function runShareText(state: RunState): string {
+  const names = state.distinct.map((id) => APP_BY_ID[id]?.name ?? id);
+  return shareLine(state.score, state.snake.length, names);
+}
+
+export function teammateName(id: string): string {
+  return TEAMMATE_BY_ID[id]?.name ?? 'Teammate';
+}
