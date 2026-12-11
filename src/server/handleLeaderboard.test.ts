@@ -17,7 +17,10 @@ function memoryStore(seed: LeaderboardEntry[] = []): ScoreStore & { entries: Lea
 }
 
 beforeEach(() => {
-  for (const key of ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN', 'KV_REST_API_URL', 'KV_REST_API_TOKEN']) {
+  for (const key of [
+    'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN', 'KV_REST_API_URL', 'KV_REST_API_TOKEN',
+    'SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEY',
+  ]) {
     vi.stubEnv(key, undefined);
   }
 });
@@ -100,6 +103,38 @@ describe('leaderboard', () => {
     const response = await leaderboardFunction.fetch(new Request('https://slacksleigh.vercel.app/api/leaderboard'));
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: 'unconfigured', entries: [] });
+  });
+
+  it('stores scores in Supabase and returns the ranked board', async () => {
+    vi.stubEnv('SUPABASE_URL', 'https://example.supabase.co/');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'service-key');
+    vi.stubEnv('KV_REST_API_URL', 'https://redis.example');
+    vi.stubEnv('KV_REST_API_TOKEN', 'redis-token');
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push(`${init?.method ?? 'GET'} ${url}`);
+      expect(init?.headers).toMatchObject({ apikey: 'service-key', Authorization: 'Bearer service-key' });
+      if (init?.method === 'POST') {
+        expect(JSON.parse(String(init.body))).toMatchObject({ name: 'Sam', score: 120, apps: ['vercel'] });
+        return new Response(null, { status: 201 });
+      }
+      return Response.json([
+        { name: 'Sam', score: 120, length: 6, apps: ['vercel'], played_at: '2026-12-11T00:00:00.000Z' },
+      ]);
+    }));
+
+    const route = 'https://slacksleigh.vercel.app/api/leaderboard';
+    const posted = await leaderboardFunction.fetch(new Request(route, {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Sam', score: 120, length: 6, apps: ['vercel'] }),
+    }));
+    expect(posted.status).toBe(200);
+    expect(await posted.json()).toMatchObject({
+      source: 'supabase',
+      entries: [{ name: 'Sam', score: 120, apps: ['vercel'], date: '2026-12-11T00:00:00.000Z' }],
+    });
+    expect(calls.some((call) => call.startsWith('https://redis.example'))).toBe(false);
+    expect(calls[0]).toContain('/rest/v1/scores');
   });
 
   it.each([

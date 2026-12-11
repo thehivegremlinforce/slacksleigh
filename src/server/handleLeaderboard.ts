@@ -16,6 +16,11 @@ interface UpstashConfig {
   token: string;
 }
 
+interface SupabaseConfig {
+  url: string;
+  key: string;
+}
+
 // Only replace the board if no other submission changed it since we read it.
 const SAVE_IF_UNCHANGED = `
 local current = redis.call('GET', KEYS[1])
@@ -31,6 +36,13 @@ function envValue(name: string): string {
     process?: { env?: Record<string, string | undefined> };
   };
   return runtime.process?.env?.[name] ?? '';
+}
+
+function supabaseConfig(): SupabaseConfig | null {
+  const url = (envValue('SUPABASE_URL') || envValue('NEXT_PUBLIC_SUPABASE_URL')).trim().replace(/\/+$/, '');
+  const key = (envValue('SUPABASE_SERVICE_ROLE_KEY') || envValue('SUPABASE_SECRET_KEY')).trim();
+  if (!url || !key) return null;
+  return { url, key };
 }
 
 function upstashConfig(): UpstashConfig | null {
@@ -71,6 +83,58 @@ async function readUpstash(config: UpstashConfig) {
   return { raw, entries: entries as LeaderboardEntry[] };
 }
 
+function scoreFromRow(row: unknown): LeaderboardEntry | null {
+  if (!row || typeof row !== 'object') return null;
+  const raw = row as Record<string, unknown>;
+  if (typeof raw.name !== 'string' || typeof raw.score !== 'number' || typeof raw.length !== 'number') return null;
+  if (typeof raw.played_at !== 'string') return null;
+  const apps = Array.isArray(raw.apps) ? raw.apps.filter((app): app is string => typeof app === 'string') : [];
+  return { name: raw.name, score: raw.score, length: raw.length, apps, date: raw.played_at };
+}
+
+async function supabaseRequest(config: SupabaseConfig, path: string, init: RequestInit = {}): Promise<Response> {
+  const response = await fetch(`${config.url}/rest/v1/${path}`, {
+    ...init,
+    headers: {
+      apikey: config.key,
+      Authorization: `Bearer ${config.key}`,
+      Accept: 'application/json',
+      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+      ...init.headers,
+    },
+  });
+  if (!response.ok) throw new Error(`Supabase ${response.status}`);
+  return response;
+}
+
+async function readSupabase(config: SupabaseConfig): Promise<LeaderboardEntry[]> {
+  const response = await supabaseRequest(
+    config,
+    'scores?select=name,score,length,apps,played_at&order=score.desc,length.desc,played_at.asc&limit=10',
+  );
+  const rows = await response.json() as unknown;
+  if (!Array.isArray(rows)) throw new Error('Unexpected leaderboard value');
+  return rows.flatMap((row) => {
+    const entry = scoreFromRow(row);
+    return entry ? [entry] : [];
+  });
+}
+
+async function postSupabase(config: SupabaseConfig, entry: LeaderboardEntry): Promise<LeaderboardEntry[]> {
+  await supabaseRequest(config, 'scores', {
+    method: 'POST',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({
+      name: entry.name,
+      score: entry.score,
+      length: entry.length,
+      apps: entry.apps,
+      played_at: entry.date,
+    }),
+  });
+  return readSupabase(config);
+}
+
 async function postUpstash(config: UpstashConfig, entry: LeaderboardEntry) {
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const { raw, entries } = await readUpstash(config);
@@ -96,9 +160,11 @@ function json(body: unknown, status = 200): Response {
 
 export async function handleLeaderboardRequest(request: Request, localStore?: ScoreStore): Promise<Response> {
   try {
-    const config = upstashConfig();
+    const supabase = supabaseConfig();
+    const upstashStore = supabase ? null : upstashConfig();
     if (request.method === 'GET') {
-      if (config) return json({ entries: (await readUpstash(config)).entries, source: 'upstash' });
+      if (supabase) return json({ entries: await readSupabase(supabase), source: 'supabase' });
+      if (upstashStore) return json({ entries: (await readUpstash(upstashStore)).entries, source: 'upstash' });
       if (localStore) return json({ entries: await localStore.read(), source: 'local' });
       return json({ error: 'unconfigured', entries: [] }, 503);
     }
@@ -113,8 +179,11 @@ export async function handleLeaderboardRequest(request: Request, localStore?: Sc
       const entry = sanitizeScore(payload);
       if (!entry) return json({ error: 'invalid score' }, 400);
 
-      if (config) {
-        const entries = await postUpstash(config, entry);
+      if (supabase) {
+        return json({ entries: await postSupabase(supabase, entry), source: 'supabase', message: SUBMIT_MESSAGE });
+      }
+      if (upstashStore) {
+        const entries = await postUpstash(upstashStore, entry);
         if (!entries) return json({ error: 'leaderboard busy' }, 503);
         return json({ entries, source: 'upstash', message: SUBMIT_MESSAGE });
       }

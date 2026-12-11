@@ -30,11 +30,15 @@ Without Upstash credentials, local dev stores Top threads in `.data/leaderboard.
 ## Deploy on Vercel Hobby
 
 1. Import the repo and leave the framework as Vite.
-2. In the [Vercel Marketplace](https://vercel.com/marketplace/upstash), add Upstash Redis, create a **Free** database, and connect it to the project’s **Production** environment.
-3. Check that the integration added `KV_REST_API_URL` and `KV_REST_API_TOKEN`. If you connected Redis manually instead, set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. Keep the token server-side.
-4. Redeploy after linking the database. Visit `/api/leaderboard` and confirm it returns HTTP 200 with `"source":"upstash"`. Post a score in the game and check that it appears in a different browser.
+2. Create a free Supabase project and run `supabase/scores.sql` in its SQL editor.
+3. Add these Production environment variables. Keep the service-role key server-side:
+   - `SUPABASE_URL`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+4. Redeploy. Visit `/api/leaderboard` and confirm it returns HTTP 200 with `"source":"supabase"`. Post a score in the game and check that it appears in a different browser.
 
-`api/leaderboard.ts` keeps the top 10 scores in Redis. Names are trimmed, capped at 24 characters, and stripped of control characters. Scores and thread length have to be sane integers. Unknown app IDs are dropped.
+`api/leaderboard.ts` stores each score in Supabase and returns the top 10. Names are trimmed, capped at 24 characters, and stripped of control characters. Scores and thread length have to be sane integers. Unknown app IDs are dropped. The table blocks anonymous access; only the server’s service-role key can read and insert scores.
+
+Upstash Redis still works as an alternative when `KV_REST_API_URL` and `KV_REST_API_TOKEN`, or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, are set and Supabase is not.
 
 Without database credentials in Production, the API returns 503 and scores stay in that browser’s `localStorage`. Scores already saved in a browser are not automatically transferred to the shared board.
 
