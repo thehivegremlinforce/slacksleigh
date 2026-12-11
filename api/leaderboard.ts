@@ -1,5 +1,7 @@
-import { handleLeaderboardRequest } from '../src/server/handleLeaderboard';
+import { handleLeaderboardRequest } from '../src/server/handleLeaderboard.js';
 
-export default function handler(request: Request): Promise<Response> {
-  return handleLeaderboardRequest(request);
-}
+export default {
+  fetch(request: Request): Promise<Response> {
+    return handleLeaderboardRequest(request);
+  },
+};

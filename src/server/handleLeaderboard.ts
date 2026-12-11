@@ -4,16 +4,27 @@ import {
   sanitizeScore,
   SUBMIT_MESSAGE,
   type LeaderboardEntry,
-} from '../shared/leaderboard';
+} from '../shared/leaderboard.js';
 
 export interface ScoreStore {
   read: () => Promise<LeaderboardEntry[]>;
   write: (entries: LeaderboardEntry[]) => Promise<void>;
 }
 
-interface UpstashResponse {
-  result: string | null;
+interface UpstashConfig {
+  url: string;
+  token: string;
 }
+
+// Only replace the board if no other submission changed it since we read it.
+const SAVE_IF_UNCHANGED = `
+local current = redis.call('GET', KEYS[1])
+if current == false and ARGV[1] == 'missing' or current == ARGV[2] then
+  redis.call('SET', KEYS[1], ARGV[3])
+  return 1
+end
+return 0
+`;
 
 function envValue(name: string): string {
   const runtime = globalThis as typeof globalThis & {
@@ -22,16 +33,19 @@ function envValue(name: string): string {
   return runtime.process?.env?.[name] ?? '';
 }
 
-function upstashConfig(): { url: string; token: string } | null {
-  const url = envValue('UPSTASH_REDIS_REST_URL').replace(/\/$/, '');
-  const token = envValue('UPSTASH_REDIS_REST_TOKEN');
-  if (!url || !token) return null;
-  return { url, token };
+function upstashConfig(): UpstashConfig | null {
+  for (const [urlKey, tokenKey] of [
+    ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'],
+    ['KV_REST_API_URL', 'KV_REST_API_TOKEN'],
+  ]) {
+    const url = envValue(urlKey).trim().replace(/\/+$/, '');
+    const token = envValue(tokenKey).trim();
+    if (url && token) return { url, token };
+  }
+  return null;
 }
 
-async function upstash(command: (string | number)[]): Promise<UpstashResponse> {
-  const config = upstashConfig();
-  if (!config) throw new Error('Upstash is not configured');
+async function upstash(config: UpstashConfig, command: (string | number)[]): Promise<unknown> {
   const response = await fetch(config.url, {
     method: 'POST',
     headers: {
@@ -43,22 +57,31 @@ async function upstash(command: (string | number)[]): Promise<UpstashResponse> {
   if (!response.ok) {
     throw new Error(`Upstash ${response.status}`);
   }
-  return response.json() as Promise<UpstashResponse>;
+  const payload = await response.json() as { result?: unknown; error?: string };
+  if (payload.error || payload.result === undefined) throw new Error('Upstash command failed');
+  return payload.result;
 }
 
-async function readUpstash(): Promise<LeaderboardEntry[]> {
-  const payload = await upstash(['GET', REDIS_KEY]);
-  if (!payload.result) return [];
-  try {
-    const parsed = JSON.parse(payload.result) as unknown;
-    return Array.isArray(parsed) ? (parsed as LeaderboardEntry[]) : [];
-  } catch {
-    return [];
+async function readUpstash(config: UpstashConfig) {
+  const raw = await upstash(config, ['GET', REDIS_KEY]);
+  if (raw === null) return { raw, entries: [] as LeaderboardEntry[] };
+  if (typeof raw !== 'string') throw new Error('Unexpected leaderboard value');
+  const entries = JSON.parse(raw) as unknown;
+  if (!Array.isArray(entries)) throw new Error('Unexpected leaderboard value');
+  return { raw, entries: entries as LeaderboardEntry[] };
+}
+
+async function postUpstash(config: UpstashConfig, entry: LeaderboardEntry) {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const { raw, entries } = await readUpstash(config);
+    const next = addEntry(entries, entry);
+    const result = await upstash(config, [
+      'EVAL', SAVE_IF_UNCHANGED, 1, REDIS_KEY, raw === null ? 'missing' : 'present', raw ?? '', JSON.stringify(next),
+    ]);
+    if (result === 1) return next;
+    if (result !== 0) throw new Error('Unexpected Upstash write result');
   }
-}
-
-async function writeUpstash(entries: LeaderboardEntry[]): Promise<void> {
-  await upstash(['SET', REDIS_KEY, JSON.stringify(entries)]);
+  return null;
 }
 
 function json(body: unknown, status = 200): Response {
@@ -71,22 +94,13 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-async function readEntries(localStore?: ScoreStore): Promise<{ entries: LeaderboardEntry[]; source: 'upstash' | 'local' } | null> {
-  if (upstashConfig()) {
-    return { entries: await readUpstash(), source: 'upstash' };
-  }
-  if (localStore) {
-    return { entries: await localStore.read(), source: 'local' };
-  }
-  return null;
-}
-
 export async function handleLeaderboardRequest(request: Request, localStore?: ScoreStore): Promise<Response> {
   try {
+    const config = upstashConfig();
     if (request.method === 'GET') {
-      const loaded = await readEntries(localStore);
-      if (!loaded) return json({ error: 'unconfigured', entries: [] }, 503);
-      return json({ entries: loaded.entries, source: loaded.source });
+      if (config) return json({ entries: (await readUpstash(config)).entries, source: 'upstash' });
+      if (localStore) return json({ entries: await localStore.read(), source: 'local' });
+      return json({ error: 'unconfigured', entries: [] }, 503);
     }
 
     if (request.method === 'POST') {
@@ -99,12 +113,17 @@ export async function handleLeaderboardRequest(request: Request, localStore?: Sc
       const entry = sanitizeScore(payload);
       if (!entry) return json({ error: 'invalid score' }, 400);
 
-      const loaded = await readEntries(localStore);
-      if (!loaded) return json({ error: 'unconfigured', entries: [] }, 503);
-      const entries = addEntry(loaded.entries, entry);
-      if (loaded.source === 'upstash') await writeUpstash(entries);
-      else if (localStore) await localStore.write(entries);
-      return json({ entries, source: loaded.source, message: SUBMIT_MESSAGE });
+      if (config) {
+        const entries = await postUpstash(config, entry);
+        if (!entries) return json({ error: 'leaderboard busy' }, 503);
+        return json({ entries, source: 'upstash', message: SUBMIT_MESSAGE });
+      }
+      if (localStore) {
+        const entries = addEntry(await localStore.read(), entry);
+        await localStore.write(entries);
+        return json({ entries, source: 'local', message: SUBMIT_MESSAGE });
+      }
+      return json({ error: 'unconfigured', entries: [] }, 503);
     }
 
     return json({ error: 'method not allowed' }, 405);

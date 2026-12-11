@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import leaderboardFunction from '../../api/leaderboard';
 import { handleLeaderboardRequest, type ScoreStore } from './handleLeaderboard';
-import { addEntry, sanitizeScore, type LeaderboardEntry } from '../shared/leaderboard';
+import { addEntry, REDIS_KEY, sanitizeScore, type LeaderboardEntry } from '../shared/leaderboard';
 
 function memoryStore(seed: LeaderboardEntry[] = []): ScoreStore & { entries: LeaderboardEntry[] } {
   const entries = [...seed];
@@ -15,15 +16,15 @@ function memoryStore(seed: LeaderboardEntry[] = []): ScoreStore & { entries: Lea
   };
 }
 
-const runtime = globalThis as typeof globalThis & {
-  process?: { env?: Record<string, string | undefined> };
-};
+beforeEach(() => {
+  for (const key of ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN', 'KV_REST_API_URL', 'KV_REST_API_TOKEN']) {
+    vi.stubEnv(key, undefined);
+  }
+});
 
 afterEach(() => {
-  if (runtime.process?.env) {
-    delete runtime.process.env.UPSTASH_REDIS_REST_URL;
-    delete runtime.process.env.UPSTASH_REDIS_REST_TOKEN;
-  }
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 describe('leaderboard', () => {
@@ -93,5 +94,55 @@ describe('leaderboard', () => {
       store,
     );
     expect(invalid.status).toBe(400);
+  });
+
+  it('serves the Vercel function with an explicit unconfigured response before Redis is linked', async () => {
+    const response = await leaderboardFunction.fetch(new Request('https://slacksleigh.vercel.app/api/leaderboard'));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: 'unconfigured', entries: [] });
+  });
+
+  it.each([
+    ['KV_REST_API_URL', 'KV_REST_API_TOKEN'],
+    ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'],
+  ])('persists shared scores using %s and retries a concurrent write', async (urlKey, tokenKey) => {
+    vi.stubEnv(urlKey, 'https://redis.example/');
+    vi.stubEnv(tokenKey, 'test-token');
+    let raw: string | null = null;
+    let concurrentWrite = true;
+    const otherEntry = { name: 'Ada', score: 100, length: 5, apps: [], date: '2026-12-01T00:00:00.000Z' };
+    const redis = vi.fn(async (url: string, init: RequestInit) => {
+      expect(url).toBe('https://redis.example');
+      expect(init.headers).toMatchObject({ Authorization: 'Bearer test-token' });
+      const command = JSON.parse(String(init.body)) as unknown[];
+      if (command[0] === 'GET') {
+        expect(command).toEqual(['GET', REDIS_KEY]);
+        return Response.json({ result: raw });
+      }
+      expect(command.slice(2, 4)).toEqual([1, REDIS_KEY]);
+      expect(command[0]).toBe('EVAL');
+      if (concurrentWrite) {
+        expect(command.slice(4, 6)).toEqual(['missing', '']);
+        raw = JSON.stringify([otherEntry]);
+        concurrentWrite = false;
+        return Response.json({ result: 0 });
+      }
+      expect(command.slice(4, 6)).toEqual(['present', raw]);
+      raw = String(command[6]);
+      return Response.json({ result: 1 });
+    });
+    vi.stubGlobal('fetch', redis);
+    const route = 'https://slacksleigh.vercel.app/api/leaderboard';
+    const post = await leaderboardFunction.fetch(new Request(route, {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Sam', score: 120, length: 6, apps: ['vercel'] }),
+    }));
+    expect(post.status).toBe(200);
+    expect(redis).toHaveBeenCalledTimes(4);
+    const listed = await leaderboardFunction.fetch(new Request(route));
+    expect(await listed.json()).toEqual({
+      source: 'upstash',
+      entries: [expect.objectContaining({ name: 'Sam', score: 120, apps: ['vercel'] }), otherEntry],
+    });
   });
 });

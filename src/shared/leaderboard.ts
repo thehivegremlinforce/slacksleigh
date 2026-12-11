@@ -1,5 +1,5 @@
-import { APP_IDS } from '../data/apps';
-import { submitLine } from '../data/deckMessaging';
+import { APP_IDS } from '../data/apps.js';
+import { submitLine } from '../data/deckMessaging.js';
 
 export interface LeaderboardEntry {
   name: string;

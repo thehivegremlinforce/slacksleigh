@@ -30,15 +30,13 @@ Without Upstash credentials, local dev stores Top threads in `.data/leaderboard.
 ## Deploy on Vercel Hobby
 
 1. Import the repo and leave the framework as Vite.
-2. In the Vercel marketplace, add the Upstash Redis integration on its free tier.
-3. Confirm these environment variables exist for Production:
-   - `UPSTASH_REDIS_REST_URL`
-   - `UPSTASH_REDIS_REST_TOKEN`
-4. Deploy.
+2. In the [Vercel Marketplace](https://vercel.com/marketplace/upstash), add Upstash Redis, create a **Free** database, and connect it to the project’s **Production** environment.
+3. Check that the integration added `KV_REST_API_URL` and `KV_REST_API_TOKEN`. If you connected Redis manually instead, set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. Keep the token server-side.
+4. Redeploy after linking the database. Visit `/api/leaderboard` and confirm it returns HTTP 200 with `"source":"upstash"`. Post a score in the game and check that it appears in a different browser.
 
-`api/leaderboard.ts` reads and writes the top 10. The token stays on the server. Names are trimmed, capped at 24 characters, and stripped of control characters. Scores and thread length have to be sane integers. Unknown app ids are dropped.
+`api/leaderboard.ts` keeps the top 10 scores in Redis. Names are trimmed, capped at 24 characters, and stripped of control characters. Scores and thread length have to be sane integers. Unknown app IDs are dropped.
 
-If those variables are missing in a deployed build, the API returns 503 and the game keeps the board in `localStorage`.
+Without database credentials in Production, the API returns 503 and scores stay in that browser’s `localStorage`. Scores already saved in a browser are not automatically transferred to the shared board.
 
 ## Assets
 
