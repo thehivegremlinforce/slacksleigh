@@ -60,7 +60,7 @@ const App = () => {
           <div className="playfield">
             <dl className="stats">
               <div><dt>Score</dt><dd>{state.score.toLocaleString()}</dd></div>
-              <div><dt>Thread size</dt><dd>{state.snake.length}</dd></div>
+              <div><dt>Network size</dt><dd>{state.snake.length}</dd></div>
               <div><dt>Apps collected</dt><dd>{state.distinct.length}</dd></div>
             </dl>
             <SnakeBoard state={state} onSwipe={turn} />
@@ -68,6 +68,7 @@ const App = () => {
               {state.food && <span>On the board: <strong>{APP_BY_ID[state.food.appId].name}</strong></span>}
               {state.mine && <span className="hazard-label"><img src="/logos/email.svg" alt="" /> Email mine active</span>}
             </div>
+            <p className="swipe-hint">Swipe the board to steer, or tap the gamepad.</p>
             <VirtualDPad containerRef={gamepad} onMove={turn} />
           </div>
           <div className="play-guide">

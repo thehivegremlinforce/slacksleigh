@@ -18,7 +18,7 @@ const VirtualDPad = ({ onMove, containerRef }: VirtualDPadProps) => {
     <div ref={containerRef} className="virtual-dpad" role="group" aria-labelledby="gamepad-label">
       <div>
         <p id="gamepad-label">Gamepad</p>
-        <p className="gamepad-hint">Tap an arrow or swipe the board.</p>
+        <p className="gamepad-hint">Swipe the board or tap an arrow.</p>
       </div>
       <div className="dpad-container">
         {BUTTONS.map((button) => (

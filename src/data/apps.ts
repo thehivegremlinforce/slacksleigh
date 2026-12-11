@@ -162,20 +162,16 @@ export const APPS: AppDef[] = [
   { id: 'xai', name: 'xAI (Grok)', short: 'Grok', points: 25, color: '#111111', textColor: '#ffffff', weight: 4, image: '/logos/xai.svg' },
   { id: 'meta-ai', name: 'Meta AI', short: 'Meta', points: 25, color: '#0866FF', textColor: '#ffffff', weight: 4, image: '/logos/meta-color.svg' },
   { id: 'mistral', name: 'Mistral AI', short: 'Mistral', points: 25, color: '#FA520F', textColor: '#ffffff', weight: 4, image: '/logos/mistral-color.svg' },
-  { id: 'deepseek', name: 'DeepSeek', short: 'DeepSeek', points: 25, color: '#4D6BFE', textColor: '#ffffff', weight: 4, image: '/logos/deepseek-color.svg' },
-  { id: 'qwen', name: 'Qwen (Alibaba)', short: 'Qwen', points: 25, color: '#615CED', textColor: '#ffffff', weight: 4, image: '/logos/qwen-color.svg' },
-  { id: 'kimi', name: 'Kimi (Moonshot AI)', short: 'Kimi', points: 25, color: '#027AFF', textColor: '#ffffff', weight: 4, image: '/logos/kimi-color.svg' },
-  { id: 'minimax', name: 'MiniMax', short: 'MiniMax', points: 25, color: '#F23F5D', textColor: '#ffffff', weight: 4, image: '/logos/minimax-color.svg' },
-  { id: 'zai', name: 'Z.ai', short: 'Z.ai', points: 25, color: '#111111', textColor: '#ffffff', weight: 4, image: '/logos/zai.svg' },
-  { id: 'stepfun', name: 'StepFun', short: 'StepFun', points: 25, color: '#4E60FF', textColor: '#ffffff', weight: 4, image: '/logos/stepfun-color.svg' },
   { id: 'amazon-nova', name: 'Amazon Nova', short: 'Nova', points: 25, color: '#5440AD', textColor: '#ffffff', weight: 4, image: '/logos/nova-color.svg' },
-  { id: 'hunyuan', name: 'Tencent Hunyuan', short: 'Hunyuan', points: 25, color: '#0052D9', textColor: '#ffffff', weight: 4, image: '/logos/hunyuan-color.svg' },
   { id: 'cohere', name: 'Cohere', short: 'Cohere', points: 25, color: '#31554C', textColor: '#ffffff', weight: 4, image: '/logos/cohere-color.svg' },
   { id: 'microsoft-ai', name: 'Microsoft AI', short: 'Microsoft', points: 25, color: '#0078D4', textColor: '#ffffff', weight: 4, image: '/logos/microsoft-color.svg' },
+  { id: 'teams', name: 'Microsoft Teams', short: 'Teams', points: 20, color: '#6264A7', textColor: '#ffffff', weight: 6, image: '/logos/teams.svg' },
+  { id: 'outlook', name: 'Outlook', short: 'Outlook', points: 15, color: '#0078D4', textColor: '#ffffff', weight: 1, image: '/logos/outlook.svg' },
+  { id: 'word', name: 'Word', short: 'Word', points: 15, color: '#185ABD', textColor: '#ffffff', weight: 1, image: '/logos/word.svg' },
+  { id: 'powerpoint', name: 'PowerPoint', short: 'PPT', points: 15, color: '#C43E1C', textColor: '#ffffff', weight: 1, image: '/logos/powerpoint.svg' },
+  { id: 'excel', name: 'Excel', short: 'Excel', points: 15, color: '#107C41', textColor: '#ffffff', weight: 1, image: '/logos/excel.svg' },
   { id: 'nvidia', name: 'NVIDIA', short: 'NVIDIA', points: 25, color: '#76B900', textColor: '#1d1c1d', weight: 4, image: '/logos/nvidia-color.svg' },
-  { id: 'doubao', name: 'Doubao (ByteDance)', short: 'Doubao', points: 25, color: '#4462FF', textColor: '#ffffff', weight: 4, image: '/logos/doubao-color.svg' },
   { id: 'ai21', name: 'AI21 Labs', short: 'AI21', points: 25, color: '#185ABC', textColor: '#ffffff', weight: 4, image: '/logos/ai21-brand-color.svg' },
-  { id: 'xiaomi-mimo', name: 'Xiaomi MiMo', short: 'MiMo', points: 25, color: '#FF6900', textColor: '#ffffff', weight: 4, image: '/logos/xiaomimimo.svg' },
 ];
 
 export const APP_BY_ID: Record<string, AppDef> = Object.fromEntries(
@@ -187,7 +183,6 @@ export const APP_IDS = APPS.map((app) => app.id);
 /** Pickups that are AI agents, assistants, or model makers rather than general work apps. */
 export const AI_APP_IDS = new Set([
   'claude', 'chatgpt', 'gemini', 'perplexity', 'agentforce', 'cursor', 'rovo', 'glean', 'dust',
-  'listen-labs', 'fin', 'cresta', 'anthropic', 'deepmind', 'xai', 'meta-ai', 'mistral', 'deepseek',
-  'qwen', 'kimi', 'minimax', 'zai', 'stepfun', 'amazon-nova', 'hunyuan', 'cohere', 'microsoft-ai',
-  'nvidia', 'doubao', 'ai21', 'xiaomi-mimo',
+  'listen-labs', 'fin', 'cresta', 'anthropic', 'deepmind', 'xai', 'meta-ai', 'mistral',
+  'amazon-nova', 'cohere', 'microsoft-ai', 'nvidia', 'ai21',
 ]);

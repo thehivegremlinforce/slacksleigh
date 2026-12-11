@@ -86,7 +86,7 @@ const GameOverModal = ({ state, onSubmit, onAgain }: GameOverModalProps) => {
       </header>
       <dl className="stats result-stats">
         <div><dt>Final score</dt><dd>{state.score.toLocaleString()}</dd></div>
-        <div><dt>Thread size</dt><dd>{state.snake.length}</dd></div>
+        <div><dt>Network size</dt><dd>{state.snake.length}</dd></div>
         <div><dt>Apps collected</dt><dd>{state.distinct.length}</dd></div>
       </dl>
       <section className="result-section impact" aria-labelledby="impact-title">

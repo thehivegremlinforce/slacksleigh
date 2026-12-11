@@ -65,6 +65,7 @@ describe('Slack Sleigh app', () => {
     render(<App />);
 
     expect(screen.getByText('Holiday edition')).toBeTruthy();
+    expect(screen.getByText('Swipe the board to steer, or tap the gamepad.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Start run' }));
     expect(screen.getByText('In play')).toBeTruthy();
 

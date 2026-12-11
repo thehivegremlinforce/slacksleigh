@@ -37,7 +37,7 @@ describe('leaderboard', () => {
         name: '  Ada <script>\u0007  ',
         score: 120,
         length: 6,
-        apps: ['claude', 'nope', 'claude', 'github', 'listen-labs', 'fin', 'braze', 'cresta', 'deepseek'],
+        apps: ['claude', 'nope', 'claude', 'github', 'listen-labs', 'fin', 'braze', 'cresta', 'mistral'],
       },
       '2026-12-01T00:00:00.000Z',
     );
@@ -45,7 +45,7 @@ describe('leaderboard', () => {
       name: 'Ada script',
       score: 120,
       length: 6,
-      apps: ['claude', 'github', 'listen-labs', 'fin', 'braze', 'cresta', 'deepseek'],
+      apps: ['claude', 'github', 'listen-labs', 'fin', 'braze', 'cresta', 'mistral'],
       date: '2026-12-01T00:00:00.000Z',
     });
     expect(sanitizeScore({ name: 'Ada', score: 1.5, length: 3, apps: [] })).toBeNull();

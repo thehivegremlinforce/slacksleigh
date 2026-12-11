@@ -10,6 +10,8 @@ export const SPEED_START_PICKUP = 3;
 export const DISTINCT_BONUS = 25;
 export const DAILY_MULTIPLIER = 1.1;
 export const EMAIL_LENGTH = 7;
+export const TEAMS_LENGTH = 5;
+export const OFFICE_LENGTH = 18;
 
 export type Direction = 'up' | 'down' | 'left' | 'right';
 export type RunStatus = 'playing' | 'lost' | 'won';
@@ -134,23 +136,31 @@ function emptyCells(blocked: Pos[]): Pos[] {
   return cells;
 }
 
-function pickApp(value: number): AppDef {
-  const total = APPS.reduce((sum, app) => sum + app.weight, 0);
+const LATER_MICROSOFT = new Set(['outlook', 'word', 'powerpoint', 'excel']);
+
+export function chooseApp(length: number, distinct: readonly string[], value: number): AppDef {
+  const teamsCaught = distinct.includes('teams');
+  const pool = APPS.filter((app) => {
+    if (app.id === 'teams') return length >= TEAMS_LENGTH;
+    if (LATER_MICROSOFT.has(app.id)) return teamsCaught && length >= OFFICE_LENGTH;
+    return true;
+  });
+  const total = pool.reduce((sum, app) => sum + app.weight, 0);
   let cursor = value * total;
-  for (const app of APPS) {
+  for (const app of pool) {
     cursor -= app.weight;
     if (cursor <= 0) return app;
   }
-  return APPS[APPS.length - 1];
+  return pool[pool.length - 1];
 }
 
-function spawnFood(blocked: Pos[], rng: number): { food: Food | null; rng: number } {
+function spawnFood(blocked: Pos[], rng: number, length: number, distinct: readonly string[]): { food: Food | null; rng: number } {
   const open = emptyCells(blocked);
   if (open.length === 0) return { food: null, rng };
   const rolled = nextRng(rng);
   const index = Math.floor(rolled.value * open.length);
   const appRoll = nextRng(rolled.seed);
-  const app = pickApp(appRoll.value);
+  const app = chooseApp(length, distinct, appRoll.value);
   return {
     food: { pos: open[index], appId: app.id },
     rng: appRoll.seed,
@@ -171,7 +181,7 @@ export function createInitialState(dateKey: string, runId = dateKey): RunState {
     { x: 3, y: 8 },
     { x: 2, y: 8 },
   ];
-  const spawned = spawnFood(snake, hashDate(dateKey));
+  const spawned = spawnFood(snake, hashDate(dateKey), snake.length, []);
   return {
     runId,
     dateKey,
@@ -257,7 +267,15 @@ export function step(state: RunState): RunState {
   if (tickMs < state.tickMs) events = pushEvent(events, speedLine());
 
   const blocked = state.mine ? [...snake, state.mine] : snake;
-  const spawned = spawnFood(blocked, state.rng);
+  const spawned = spawnFood(blocked, state.rng, snake.length, distinct);
+  if (
+    state.snake.length < TEAMS_LENGTH
+    && snake.length >= TEAMS_LENGTH
+    && spawned.food
+    && !distinct.includes('teams')
+  ) {
+    spawned.food = { ...spawned.food, appId: 'teams' };
+  }
   let mine = state.mine;
   let rng = spawned.rng;
   if (!mine && snake.length >= EMAIL_LENGTH) {

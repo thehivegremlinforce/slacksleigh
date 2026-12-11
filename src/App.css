@@ -198,6 +198,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
   font-size: .8rem;
 }
 .board-caption strong { color: var(--cream); }
+.swipe-hint { display: none; }
 .hazard-label { display: inline-flex; gap: 5px; align-items: center; color: var(--berry); }
 .hazard-label img { width: 1rem; height: 1rem; }
 .play-guide { display: grid; gap: 6px; padding-top: 9px; border-top: 1px solid var(--line); color: var(--muted); font-size: .78rem; }
@@ -413,6 +414,14 @@ input::placeholder { color: #b7c9bb; }
 @media (max-width: 800px), (any-pointer: coarse) {
   :root { --pad-space: calc(140px + env(safe-area-inset-bottom, 0px)); }
   .board { margin-inline: auto; touch-action: none; }
+  .swipe-hint {
+    display: block;
+    margin: 0 0 8px;
+    color: var(--gold);
+    font-size: .8rem;
+    font-weight: 650;
+    text-align: center;
+  }
   .virtual-dpad {
     display: flex;
     align-items: center;
@@ -459,7 +468,7 @@ input::placeholder { color: #b7c9bb; }
     column-gap: 12px;
     align-items: start;
   }
-  .playfield .stats, .playfield .board-caption { grid-column: 1 / -1; }
+  .playfield .stats, .playfield .board-caption, .playfield .swipe-hint { grid-column: 1 / -1; }
   .playfield .stats { margin-block: 0 8px; }
   .playfield .board { max-width: max(144px, calc(100dvh - 140px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))); }
   :root { --pad-space: 0px; }
@@ -479,7 +488,6 @@ input::placeholder { color: #b7c9bb; }
     grid-template-columns: repeat(3, 48px);
     grid-auto-rows: 48px;
   }
-  .playfield .gamepad-hint { display: none; }
 }
 
 @media (pointer: coarse) { .keyboard-hint { display: none; } }
