@@ -344,6 +344,7 @@ body:has(.modal[open]) { overflow: hidden; }
 }
 .result-header h2:focus { outline: none; }
 .modal-sub, .modal-note, .share-line { color: var(--muted); font-size: .86rem; }
+.modal-thanks { margin-top: 8px; color: var(--cream); font-size: .86rem; }
 .result-stats { margin-block: 16px; }
 .result-section { padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--line); }
 .result-section h3 { margin-bottom: 8px; font-size: .92rem; }

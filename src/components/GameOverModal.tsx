@@ -73,7 +73,7 @@ const GameOverModal = ({ state, onSubmit, onAgain }: GameOverModalProps) => {
       ref={dialogRef}
       className="modal"
       aria-labelledby="end-title"
-      aria-describedby="end-description"
+      aria-describedby="end-description end-thanks"
       onCancel={(event) => event.preventDefault()}
     >
       <header className="result-header">
@@ -82,6 +82,7 @@ const GameOverModal = ({ state, onSubmit, onAgain }: GameOverModalProps) => {
         <p id="end-description" className="modal-sub">
           {won ? winSubtitle() : openedEmail ? emailSubtitle() : collisionSubtitle(state.endReason === 'wall')}
         </p>
+        <p id="end-thanks" className="modal-thanks">Thanks for playing Slack Sleigh! We’re glad you joined us.</p>
       </header>
       <dl className="stats result-stats">
         <div><dt>Final score</dt><dd>{state.score.toLocaleString()}</dd></div>

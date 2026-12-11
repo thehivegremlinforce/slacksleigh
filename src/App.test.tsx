@@ -71,6 +71,7 @@ describe('Slack Sleigh app', () => {
     await vi.advanceTimersByTimeAsync(INITIAL_TICK_MS * 16);
     const recap = screen.getByRole('dialog', { name: 'The thread collided.' });
     expect(recap.textContent).toContain('Your thread reached the edge of the board.');
+    expect(within(recap).getByText('Thanks for playing Slack Sleigh! We’re glad you joined us.')).toBeTruthy();
     const impact = within(within(recap).getByRole('region', { name: 'What your thread achieved' }));
     for (const mode of ['Human to Human', 'Human to AI', 'AI to AI']) expect(impact.getByText(mode)).toBeTruthy();
     expect(impact.getByText(/MCP connects agents/)).toBeTruthy();
