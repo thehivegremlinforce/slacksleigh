@@ -75,9 +75,11 @@ describe('snake engine', () => {
     expect(state.snake).toHaveLength(4);
     expect(state.score).toBe(scorePickup({ base: 25, isNew: true, streak: 1, daily: true }));
     expect(state.distinct).toEqual(['claude']);
+    expect(state.caught).toEqual(['claude']);
     expect(state.events[0]).toContain('joined the thread via Claude');
 
     eat('chatgpt');
+    expect(state.caught).toEqual(['claude', 'chatgpt']);
     expect(state.streak).toBe(2);
     expect(state.score).toBe(55 + 66);
 

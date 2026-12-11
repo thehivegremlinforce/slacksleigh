@@ -41,6 +41,7 @@ export interface RunState {
   streak: number;
   lastAppId: string | null;
   distinct: string[];
+  caught: string[];
   events: string[];
   status: RunStatus;
   tickMs: number;
@@ -196,6 +197,7 @@ export function createInitialState(dateKey: string, runId = dateKey): RunState {
     streak: 0,
     lastAppId: null,
     distinct: [],
+    caught: [],
     events: ['Slackbot is the front door. Plug in an app.'],
     status: 'playing',
     tickMs: INITIAL_TICK_MS,
@@ -260,6 +262,7 @@ export function step(state: RunState): RunState {
   const teammate = TEAMMATES[state.teammateIds.length % TEAMMATES.length];
   const teammateIds = [...state.teammateIds, teammate.id];
   const distinct = isNew ? [...state.distinct, app.id] : state.distinct;
+  const caught = [...state.caught, app.id];
 
   let events = pushEvent(state.events, pickupLine(teammate.name, app.name));
   const streakMessage = streakLine(streak);
@@ -299,6 +302,7 @@ export function step(state: RunState): RunState {
     streak,
     lastAppId: app.id,
     distinct,
+    caught,
     events,
     status,
     tickMs,

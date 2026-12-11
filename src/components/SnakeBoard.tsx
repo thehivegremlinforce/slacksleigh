@@ -65,18 +65,25 @@ const SnakeBoard = ({ state, onSwipe }: SnakeBoardProps) => {
       )}
       {state.snake.map((part, index) => {
         const isHead = index === 0;
-        const teammateId = state.teammateIds[index - 1];
+        const bodyIndex = index - 1;
+        const caughtId = bodyIndex < state.caught.length
+          ? state.caught[state.caught.length - 1 - bodyIndex]
+          : undefined;
+        const teammateId = state.teammateIds[bodyIndex - state.caught.length];
         return (
           <div
             key={`${state.runId}-${index}`}
             className={`cell segment ${isHead ? 'head' : 'body'}`}
             style={cellStyle(part.x, part.y)}
             data-part={isHead ? 'head' : 'body'}
+            data-app={caughtId}
             data-x={part.x}
             data-y={part.y}
           >
             {isHead ? (
               <img src="/slackbot.png" alt="Slackbot" className="slackbot" />
+            ) : caughtId ? (
+              <AppPickup appId={caughtId} />
             ) : (
               <TeammateAvatar id={teammateId} />
             )}
