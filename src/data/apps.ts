@@ -136,6 +136,7 @@ export const APPS: AppDef[] = [
   { id: 'figma', name: 'Figma', short: 'Figma', points: 20, color: '#F24E1E', textColor: '#ffffff', weight: 4, image: '/logos/figma.svg' },
   { id: 'zoom', name: 'Zoom', short: 'Zoom', points: 15, color: '#0B5CFF', textColor: '#ffffff', weight: 4, image: '/logos/zoom.svg' },
   { id: 'drive', name: 'Google Drive', short: 'Drive', points: 15, color: '#1FA463', textColor: '#ffffff', weight: 4, image: '/logos/googledrive.svg' },
+  { id: 'meet', name: 'Google Meet', short: 'Meet', points: 20, color: '#00832D', textColor: '#ffffff', weight: 6, image: '/logos/meet.svg' },
   { id: 'gemini', name: 'Gemini', short: 'Gemini', points: 25, color: '#8E75B2', textColor: '#ffffff', weight: 5, image: '/logos/googlegemini.svg' },
   { id: 'dropbox', name: 'Dropbox', short: 'Drop', points: 15, color: '#0061FF', textColor: '#ffffff', weight: 4, image: '/logos/dropbox.svg' },
   { id: 'miro', name: 'Miro', short: 'Miro', points: 15, color: '#FFD02F', textColor: '#1d1c1d', weight: 4, image: '/logos/miro.svg' },

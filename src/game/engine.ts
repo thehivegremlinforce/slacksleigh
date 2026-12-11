@@ -1,6 +1,6 @@
 import { APPS, APP_BY_ID, type AppDef } from '../data/apps';
 import { emailLine, pickupLine, shareLine, speedLine, streakLine } from '../data/deckMessaging';
-import { TEAMMATES, TEAMMATE_BY_ID } from '../data/teammates';
+import { TEAMMATES, TEAMMATE_BY_ID, type Teammate } from '../data/teammates';
 
 export const GRID_SIZE = 16;
 export const INITIAL_TICK_MS = 245;
@@ -10,8 +10,11 @@ export const SPEED_START_PICKUP = 3;
 export const DISTINCT_BONUS = 25;
 export const DAILY_MULTIPLIER = 1.1;
 export const EMAIL_LENGTH = 7;
+export const MEET_LENGTH = 4;
 export const TEAMS_LENGTH = 5;
 export const OFFICE_LENGTH = 18;
+const PERSON_POINTS = 20;
+const PERSON_SPAWN_CHANCE = 0.25;
 
 export type Direction = 'up' | 'down' | 'left' | 'right';
 export type RunStatus = 'playing' | 'lost' | 'won';
@@ -24,7 +27,8 @@ export interface Pos {
 
 export interface Food {
   pos: Pos;
-  appId: string;
+  appId?: string;
+  teammateId?: string;
 }
 
 export interface RunState {
@@ -155,17 +159,33 @@ export function chooseApp(length: number, distinct: readonly string[], value: nu
   return pool[pool.length - 1];
 }
 
-function spawnFood(blocked: Pos[], rng: number, length: number, distinct: readonly string[]): { food: Food | null; rng: number } {
+function availablePeople(teammateIds: readonly string[], caught: readonly string[]): Teammate[] {
+  const taken = new Set([...teammateIds, ...caught]);
+  return TEAMMATES.filter((person) => !taken.has(person.id));
+}
+
+function spawnFood(
+  blocked: Pos[],
+  rng: number,
+  length: number,
+  distinct: readonly string[],
+  teammateIds: readonly string[],
+  caught: readonly string[],
+): { food: Food | null; rng: number } {
   const open = emptyCells(blocked);
   if (open.length === 0) return { food: null, rng };
   const rolled = nextRng(rng);
   const index = Math.floor(rolled.value * open.length);
-  const appRoll = nextRng(rolled.seed);
+  const pos = open[index];
+  const people = availablePeople(teammateIds, caught);
+  const personRoll = nextRng(rolled.seed);
+  if (people.length > 0 && personRoll.value < PERSON_SPAWN_CHANCE) {
+    const person = people[Math.floor((personRoll.value / PERSON_SPAWN_CHANCE) * people.length)];
+    return { food: { pos, teammateId: person.id }, rng: personRoll.seed };
+  }
+  const appRoll = nextRng(personRoll.seed);
   const app = chooseApp(length, distinct, appRoll.value);
-  return {
-    food: { pos: open[index], appId: app.id },
-    rng: appRoll.seed,
-  };
+  return { food: { pos, appId: app.id }, rng: appRoll.seed };
 }
 
 function spawnMine(blocked: Pos[], rng: number): { mine: Pos | null; rng: number } {
@@ -182,12 +202,13 @@ export function createInitialState(dateKey: string, runId = dateKey): RunState {
     { x: 3, y: 8 },
     { x: 2, y: 8 },
   ];
-  const spawned = spawnFood(snake, hashDate(dateKey), snake.length, []);
+  const teammateIds = [TEAMMATES[0].id, TEAMMATES[1].id];
+  const spawned = spawnFood(snake, hashDate(dateKey), snake.length, [], teammateIds, []);
   return {
     runId,
     dateKey,
     snake,
-    teammateIds: [TEAMMATES[0].id, TEAMMATES[1].id],
+    teammateIds,
     direction: 'right',
     queued: [],
     food: spawned.food,
@@ -253,31 +274,37 @@ export function step(state: RunState): RunState {
     return { ...state, snake, direction, queued };
   }
 
-  const app = APP_BY_ID[state.food!.appId];
-  const isNew = !state.distinct.includes(app.id);
-  const streak = state.lastAppId === app.id ? 1 : state.streak + 1;
-  const gained = scorePickup({ base: app.points, isNew, streak, daily: state.daily });
+  const person = state.food?.teammateId ? TEAMMATE_BY_ID[state.food.teammateId] : undefined;
+  const app = person ? undefined : APP_BY_ID[state.food?.appId ?? ''];
+  if (!person && !app) return { ...state, direction, queued };
+  const isNew = app ? !state.distinct.includes(app.id) : false;
+  const streak = app ? (state.lastAppId === app.id ? 1 : state.streak + 1) : state.streak;
+  const gained = app
+    ? scorePickup({ base: app.points, isNew, streak, daily: state.daily })
+    : Math.round(PERSON_POINTS * (state.daily ? DAILY_MULTIPLIER : 1));
   const pickups = state.pickups + 1;
   const tickMs = tickForPickups(pickups);
-  const teammate = TEAMMATES[state.teammateIds.length % TEAMMATES.length];
-  const teammateIds = [...state.teammateIds, teammate.id];
-  const distinct = isNew ? [...state.distinct, app.id] : state.distinct;
-  const caught = [...state.caught, app.id];
+  const joined = person ?? TEAMMATES[state.teammateIds.length % TEAMMATES.length];
+  const teammateIds = state.teammateIds.includes(joined.id) ? state.teammateIds : [...state.teammateIds, joined.id];
+  const distinct = app && isNew ? [...state.distinct, app.id] : state.distinct;
+  const caught = [...state.caught, person ? person.id : app!.id];
 
-  let events = pushEvent(state.events, pickupLine(teammate.name, app.name));
+  let events = pushEvent(state.events, person ? `${person.name} joined the conga.` : pickupLine(joined.name, app!.name));
   const streakMessage = streakLine(streak);
   if (streakMessage) events = pushEvent(events, streakMessage);
   if (tickMs < state.tickMs) events = pushEvent(events, speedLine());
 
   const blocked = state.mine ? [...snake, state.mine] : snake;
-  const spawned = spawnFood(blocked, state.rng, snake.length, distinct);
-  if (
-    state.snake.length < TEAMS_LENGTH
+  const spawned = spawnFood(blocked, state.rng, snake.length, distinct, teammateIds, caught);
+  if (spawned.food && state.snake.length < MEET_LENGTH && snake.length >= MEET_LENGTH && !distinct.includes('meet')) {
+    spawned.food = { pos: spawned.food.pos, appId: 'meet' };
+  } else if (
+    spawned.food
+    && state.snake.length < TEAMS_LENGTH
     && snake.length >= TEAMS_LENGTH
-    && spawned.food
     && !distinct.includes('teams')
   ) {
-    spawned.food = { ...spawned.food, appId: 'teams' };
+    spawned.food = { pos: spawned.food.pos, appId: 'teams' };
   }
   let mine = state.mine;
   let rng = spawned.rng;
@@ -300,7 +327,7 @@ export function step(state: RunState): RunState {
     mine,
     score: state.score + gained,
     streak,
-    lastAppId: app.id,
+    lastAppId: app?.id ?? state.lastAppId,
     distinct,
     caught,
     events,

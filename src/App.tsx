@@ -65,7 +65,13 @@ const App = () => {
             </dl>
             <SnakeBoard state={state} onSwipe={turn} />
             <div className="board-caption">
-              {state.food && <span>On the board: <strong>{APP_BY_ID[state.food.appId].name}</strong></span>}
+              {state.food && (
+                <span>On the board: <strong>{
+                  state.food.teammateId
+                    ? teammateName(state.food.teammateId)
+                    : APP_BY_ID[state.food.appId ?? '']?.name
+                }</strong></span>
+              )}
               {state.mine && <span className="hazard-label"><img src="/logos/email.svg" alt="" /> Email mine active</span>}
             </div>
             <p className="swipe-hint">Swipe the board to steer, or tap the gamepad.</p>

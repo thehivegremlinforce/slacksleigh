@@ -1,5 +1,6 @@
 import { useRef, type CSSProperties, type PointerEvent } from 'react';
-import { GRID_SIZE, type Direction, type RunState } from '../game/engine';
+import { TEAMMATE_BY_ID } from '../data/teammates';
+import { GRID_SIZE, type Direction, type Food, type RunState } from '../game/engine';
 import AppPickup from './AppPickup';
 import TeammateAvatar from './TeammateAvatar';
 
@@ -14,6 +15,16 @@ function swipeDirection(dx: number, dy: number): Direction | null {
   if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN_PX) return null;
   if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 'right' : 'left';
   return dy > 0 ? 'down' : 'up';
+}
+
+function CaughtIcon({ id }: { id: string }) {
+  if (TEAMMATE_BY_ID[id]) return <TeammateAvatar id={id} />;
+  return <AppPickup appId={id} />;
+}
+
+function FoodIcon({ food }: { food: Food }) {
+  if (food.teammateId) return <TeammateAvatar id={food.teammateId} />;
+  return <AppPickup appId={food.appId ?? ''} />;
 }
 
 const cellStyle = (x: number, y: number) => ({
@@ -55,7 +66,7 @@ const SnakeBoard = ({ state, onSwipe }: SnakeBoardProps) => {
     >
       {state.food && (
         <div className="cell food" style={cellStyle(state.food.pos.x, state.food.pos.y)}>
-          <AppPickup appId={state.food.appId} />
+          <FoodIcon food={state.food} />
         </div>
       )}
       {state.mine && (
@@ -83,7 +94,7 @@ const SnakeBoard = ({ state, onSwipe }: SnakeBoardProps) => {
             {isHead ? (
               <img src="/slackbot.png" alt="Slackbot" className="slackbot" />
             ) : caughtId ? (
-              <AppPickup appId={caughtId} />
+              <CaughtIcon id={caughtId} />
             ) : (
               <TeammateAvatar id={teammateId} />
             )}

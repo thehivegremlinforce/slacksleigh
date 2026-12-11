@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { APP_IDS } from '../data/apps';
-import { EMAIL_LENGTH, INITIAL_TICK_MS, MIN_TICK_MS, OFFICE_LENGTH, SPEED_STEP_MS, TEAMS_LENGTH, chooseApp, createInitialState, queueDirection, runShareText, scorePickup, step, tickForPickups } from './engine';
+import { EMAIL_LENGTH, INITIAL_TICK_MS, MEET_LENGTH, MIN_TICK_MS, OFFICE_LENGTH, SPEED_STEP_MS, TEAMS_LENGTH, chooseApp, createInitialState, queueDirection, runShareText, scorePickup, step, tickForPickups } from './engine';
 
 describe('snake engine', () => {
   it('keeps the daily start identical and keeps food off the snake', () => {
@@ -17,7 +17,7 @@ describe('snake engine', () => {
     const seen = new Set(Array.from({ length: 730 }, (_, day) => {
       const date = new Date(Date.UTC(2026, 0, day + 1)).toISOString().slice(0, 10);
       return createInitialState(date).food?.appId;
-    }));
+    }).filter((id): id is string => Boolean(id)));
     expect(seen).toEqual(new Set(APP_IDS.filter((id) => !gated.has(id))));
 
     const early = new Set(Array.from({ length: 400 }, (_, i) => chooseApp(TEAMS_LENGTH - 1, [], i / 400).id));
@@ -41,8 +41,8 @@ describe('snake engine', () => {
       });
     };
     eat();
-    expect(state.snake).toHaveLength(TEAMS_LENGTH - 1);
-    expect(state.food?.appId).not.toBe('teams');
+    expect(state.snake).toHaveLength(MEET_LENGTH);
+    if (state.caught.at(-1) !== 'meet') expect(state.food?.appId).toBe('meet');
     eat();
     expect(state.snake).toHaveLength(TEAMS_LENGTH);
     expect(state.food?.appId).toBe('teams');
@@ -70,6 +70,13 @@ describe('snake engine', () => {
         food: { pos: { x: head.x + 1, y: head.y }, appId },
       });
     };
+    const eatPerson = (teammateId: string) => {
+      const head = state.snake[0];
+      state = step({
+        ...state,
+        food: { pos: { x: head.x + 1, y: head.y }, teammateId },
+      });
+    };
 
     eat('claude');
     expect(state.snake).toHaveLength(4);
@@ -86,6 +93,13 @@ describe('snake engine', () => {
     eat('chatgpt');
     expect(state.streak).toBe(1);
     expect(state.score).toBe(55 + 66 + 28);
+
+    const before = state.teammateIds.length;
+    eatPerson('mei');
+    expect(state.caught.at(-1)).toBe('mei');
+    expect(state.teammateIds).toContain('mei');
+    expect(state.teammateIds).toHaveLength(before + 1);
+    expect(state.distinct).not.toContain('mei');
   });
 
   it('starts slow, speeds up at the third catch and every catch after, and caps top speed', () => {
